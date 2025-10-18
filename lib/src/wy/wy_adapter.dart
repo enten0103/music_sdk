@@ -106,4 +106,54 @@ class WyAdapter implements MusicClient {
     final s = int.tryParse(parts[1]) ?? 0;
     return Duration(minutes: m, seconds: s);
   }
+
+  @override
+  Future<SearchResultCommon<PlaylistBriefCommon>> listPlaylists({
+    String orderOrSort = 'hot',
+    String? tag,
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final r = await _wy.listPlaylists(
+      order: orderOrSort,
+      tag: tag ?? '全部',
+      page: page,
+      limit: limit,
+    );
+    final items = r.list
+        .map(
+          (p) => PlaylistBriefCommon(
+            id: p.id.toString(),
+            name: p.name,
+            coverUrl: p.coverImgUrl,
+            creator: p.creatorName,
+            trackCount: p.trackCount,
+            playCount: p.playCount,
+            source: MusicSource.wy,
+          ),
+        )
+        .toList();
+    return SearchResultCommon(
+      items: items,
+      total: r.total,
+      page: page,
+      limit: limit,
+      source: MusicSource.wy,
+    );
+  }
+
+  @override
+  Future<TagsCommon> getTagsCommon() async {
+    final tags = await _wy.getTags();
+    final groups = tags.tags
+        .map(
+          (g) => TagGroupCommon(
+            name: g.name,
+            list: g.list.map((t) => TagCommon(id: t.id, name: t.name)).toList(),
+          ),
+        )
+        .toList();
+    final hot = tags.hot.map((t) => TagCommon(id: t.id, name: t.name)).toList();
+    return TagsCommon(groups: groups, hot: hot, source: MusicSource.wy);
+  }
 }

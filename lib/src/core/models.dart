@@ -1,4 +1,4 @@
-enum MusicSource { wy, tx }
+enum MusicSource { wy, tx, kg }
 
 class SongBriefCommon {
   final String id; // 统一用字符串表示（便于兼容 wy int 与 tx mid）
@@ -57,6 +57,30 @@ class SearchResultCommon<T> {
     required this.total,
     required this.page,
     required this.limit,
+    required this.source,
+  });
+}
+
+// 通用标签模型
+class TagCommon {
+  final String id;
+  final String name;
+  const TagCommon({required this.id, required this.name});
+}
+
+class TagGroupCommon {
+  final String name;
+  final List<TagCommon> list;
+  const TagGroupCommon({required this.name, required this.list});
+}
+
+class TagsCommon {
+  final List<TagGroupCommon> groups;
+  final List<TagCommon> hot;
+  final MusicSource source;
+  const TagsCommon({
+    required this.groups,
+    required this.hot,
     required this.source,
   });
 }

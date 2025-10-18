@@ -8,12 +8,6 @@
 - 控制台示例：`example/wy_example`
 - Flutter UI 示例：`example/wy_flutter_example`
 
-导入：
-
-```dart
-import 'package:music_sdk/music_sdk.dart';
-```
-
 ## 安装
 
 本地开发通过 path 依赖引用；发布到 pub.dev 后可改为版本号依赖。
@@ -34,7 +28,7 @@ import 'package:music_sdk/music_sdk.dart';
 
 ```dart
 // 通过静态工厂获取实现（也可自行注入自定义实现）
-final MusicClient client = MusicClient.wy(); // 或 MusicClient.tx()
+final MusicClient client = MusicClient.wy(); // 或 MusicClient.tx() / MusicClient.kg()
 
 // 1) 搜索歌曲
 final songs = await client.search('周杰伦', page: 1, limit: 20);
@@ -53,6 +47,14 @@ print('歌单数: ${pls.items.length}');
 // 4) 获取歌单曲目（返回通用歌曲简要模型）
 final tracks = await client.getPlaylistTracks(pls.items.first.id, limit: 100);
 print('tracks: ${tracks.length}');
+
+// 5) 广场/标签（wy/tx 支持；kg 暂返回空集合）
+final tags = await client.getTagsCommon();
+final hotTag = tags.hot.isNotEmpty ? tags.hot.first : null;
+if (hotTag != null) {
+	final plaza = await client.listPlaylists(orderOrSort: 'hot', tag: hotTag.id, page: 1, limit: 30);
+	print('最热歌单(按标签 ${hotTag.name}): ${plaza.items.length}');
+}
 ```
 
 ## 接口一览（MusicClient）
@@ -63,6 +65,8 @@ print('tracks: ${tracks.length}');
 | getLyric(String songIdOrMid) | LyricInfoCommon | 获取歌词（含原文与可选翻译） |
 | searchPlaylists(String keyword, {int page = 1, int limit = 30}) | SearchResultCommon<PlaylistBriefCommon> | 搜索歌单，支持分页 |
 | getPlaylistTracks(String playlistId, {int limit = 50}) | List<SongBriefCommon> | 获取歌单内曲目（通用歌曲简要信息） |
+| listPlaylists({String orderOrSort = 'hot', String? tag, int page = 1, int limit = 30}) | SearchResultCommon<PlaylistBriefCommon> | 最热/最新歌单列表（wy: order+tagName；tx: sortId+tagId；kg 暂返回空） |
+| getTagsCommon() | TagsCommon | 获取通用标签（分组+热门）；wy/tx 支持，kg 暂为空 |
 
 说明：接口仅定义通用能力；不同来源的具体实现可能具备更多扩展方法，但不在本 README 中介绍。
 
@@ -70,6 +74,7 @@ print('tracks: ${tracks.length}');
 
 - MusicClient.wy() → 返回使用“网易云”实现的 MusicClient
 - MusicClient.tx() → 返回使用“QQ 音乐”实现的 MusicClient
+- MusicClient.kg() → 返回使用“酷狗音乐”实现的 MusicClient（当前支持搜索/歌词，歌单广场/标签暂空）
 
 你也可以实现自定义的 MusicClient，并在应用中按需注入。
 
@@ -85,7 +90,7 @@ print('tracks: ${tracks.length}');
 | album | String | 是 | 专辑名 | "魔杰座"
 | picUrl | String | 是 | 封面图 URL | https://y.gtimg.cn/music/photo_new/T002R300x300M000abc.jpg
 | duration | Duration | 是 | 时长 | Duration(seconds: 214)
-| source | MusicSource | 是 | 来源标记（wy/tx 等） | MusicSource.tx
+| source | MusicSource | 是 | 来源标记（wy/tx/kg 等） | MusicSource.tx
 
 ### LyricInfoCommon（歌词信息）
 
@@ -104,7 +109,7 @@ print('tracks: ${tracks.length}');
 | creator | String? | 否 | 创建者 | "某用户"
 | trackCount | int? | 否 | 曲目数 | 50
 | playCount | int? | 否 | 播放量 | 1234567
-| source | MusicSource | 是 | 来源标记（wy/tx 等） | MusicSource.wy
+| source | MusicSource | 是 | 来源标记（wy/tx/kg 等） | MusicSource.wy
 
 ### SearchResultCommon<T>（通用分页结果）
 
@@ -114,7 +119,31 @@ print('tracks: ${tracks.length}');
 | total | int | 是 | 结果总数（可用于计算总页数） | 1234
 | page | int | 是 | 当前页（从 1 开始） | 1
 | limit | int | 是 | 每页条数 | 30
-| source | MusicSource | 是 | 来源标记（wy/tx 等） | MusicSource.tx
+| source | MusicSource | 是 | 来源标记（wy/tx/kg 等） | MusicSource.tx
+
+### 标签模型（通用）
+
+#### TagCommon
+
+| 字段 | 类型 | 必填 | 说明 | 示例 |
+| --- | --- | --- | --- | --- |
+| id | String | 是 | 标签标识（wy: 名称；tx: id） | "华语" / "tag_123" |
+| name | String | 是 | 标签名称 | "华语" |
+
+#### TagGroupCommon
+
+| 字段 | 类型 | 必填 | 说明 | 示例 |
+| --- | --- | --- | --- | --- |
+| name | String | 是 | 分组名称 | "语种" |
+| list | List<TagCommon> | 是 | 该分组下的标签列表 | [TagCommon(...)] |
+
+#### TagsCommon
+
+| 字段 | 类型 | 必填 | 说明 | 示例 |
+| --- | --- | --- | --- | --- |
+| groups | List<TagGroupCommon> | 是 | 分组标签 | [...] |
+| hot | List<TagCommon> | 是 | 热门标签 | [...] |
+| source | MusicSource | 是 | 来源标记（wy/tx/kg 等） | MusicSource.wy |
 
 ## 设计约定
 

@@ -93,4 +93,55 @@ class TxAdapter implements MusicClient {
         )
         .toList();
   }
+
+  @override
+  Future<SearchResultCommon<PlaylistBriefCommon>> listPlaylists({
+    String orderOrSort = 'hot',
+    String? tag,
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final sortId = orderOrSort == 'hot' ? 5 : 2;
+    final r = await _tx.listPlaylists(
+      sortId: sortId,
+      tagId: tag?.isEmpty == true ? null : tag,
+      page: page,
+      limit: limit,
+    );
+    final items = r.items
+        .map(
+          (p) => PlaylistBriefCommon(
+            id: p.disstid,
+            name: p.name,
+            coverUrl: p.cover,
+            creator: p.creator,
+            trackCount: p.trackCount,
+            playCount: p.playCount,
+            source: MusicSource.tx,
+          ),
+        )
+        .toList();
+    return SearchResultCommon(
+      items: items,
+      total: r.total,
+      page: page,
+      limit: limit,
+      source: MusicSource.tx,
+    );
+  }
+
+  @override
+  Future<TagsCommon> getTagsCommon() async {
+    final tags = await _tx.getTags();
+    final groups = tags.tags
+        .map(
+          (g) => TagGroupCommon(
+            name: g.name,
+            list: g.list.map((t) => TagCommon(id: t.id, name: t.name)).toList(),
+          ),
+        )
+        .toList();
+    final hot = tags.hot.map((t) => TagCommon(id: t.id, name: t.name)).toList();
+    return TagsCommon(groups: groups, hot: hot, source: MusicSource.tx);
+  }
 }

@@ -19,14 +19,19 @@ class _WyDemoAppState extends State<WyDemoApp> {
   @override
   void initState() {
     super.initState();
-    _client = TxAdapter(TxClient());
+    _client = MusicClient.kg();
   }
 
   void _switchSource(MusicSource src) {
     print(src);
     setState(() {
-      _client =
-          src == MusicSource.tx ? TxAdapter(TxClient()) : WyAdapter(WyClient());
+      if (src == MusicSource.tx) {
+        _client = MusicClient.tx();
+      } else if (src == MusicSource.kg) {
+        _client = MusicClient.kg();
+      } else {
+        _client = MusicClient.wy();
+      }
     });
   }
 
@@ -129,41 +134,23 @@ class _SearchPageState extends State<SearchPage>
   Future<void> _ensureTagsLoaded() async {
     if (_tags.isNotEmpty) return;
     try {
-      // 为简化，在示例中直接调用具体客户端，而不走 MusicClient 接口
-      if (widget.client.source == MusicSource.wy) {
-        final wy = WyClient();
-        final tags = await wy.getTags();
-        final list = <_TagItem>[];
-        list.add(const _TagItem(id: '', name: '全部'));
-        for (final g in tags.tags) {
-          for (final t in g.list) {
-            list.add(_TagItem(id: t.id, name: t.name));
-          }
+      final tags = await widget.client.getTagsCommon();
+      final list = <_TagItem>[];
+      list.add(const _TagItem(id: '', name: '全部'));
+      for (final g in tags.groups) {
+        for (final t in g.list) {
+          list.add(_TagItem(id: t.id, name: t.name));
         }
-        setState(() {
-          _tags = list;
-          _selectedTag = _tags.first;
-        });
-      } else {
-        final tx = TxClient();
-        final tags = await tx.getTags();
-        final list = <_TagItem>[];
-        list.add(const _TagItem(id: '', name: '全部'));
-        for (final g in tags.tags) {
-          for (final t in g.list) {
-            list.add(_TagItem(id: t.id, name: t.name));
-          }
-        }
-        // 热门标签合并（去重）
-        final exist = list.map((e) => e.id).toSet();
-        for (final t in tags.hot) {
-          if (!exist.contains(t.id)) list.add(_TagItem(id: t.id, name: t.name));
-        }
-        setState(() {
-          _tags = list;
-          _selectedTag = _tags.first;
-        });
       }
+      // 合并热门（去重）
+      final exist = list.map((e) => e.id).toSet();
+      for (final t in tags.hot) {
+        if (!exist.contains(t.id)) list.add(_TagItem(id: t.id, name: t.name));
+      }
+      setState(() {
+        _tags = list;
+        _selectedTag = _tags.first;
+      });
     } catch (e) {
       // 标签加载失败不阻塞后续流程，仅提示
       setState(() => _errorPls = '加载标签失败: $e');
@@ -177,51 +164,16 @@ class _SearchPageState extends State<SearchPage>
       _playlists = [];
     });
     try {
-      if (widget.client.source == MusicSource.wy) {
-        final wy = WyClient();
-        final tagName = _selectedTag?.name ?? '全部';
-        final res = await wy.listPlaylists(
-          order: _order,
-          tag: tagName,
-          page: 1,
-          limit: 30,
-        );
-        final items = res.list
-            .map((p) => PlaylistBriefCommon(
-                  id: p.id.toString(),
-                  name: p.name,
-                  coverUrl: p.coverImgUrl,
-                  creator: p.creatorName,
-                  trackCount: p.trackCount,
-                  playCount: p.playCount,
-                  source: MusicSource.wy,
-                ))
-            .toList();
-        setState(() => _playlists = items);
-      } else {
-        final tx = TxClient();
-        final sortId = _order == 'hot' ? 5 : 2;
-        final tagId =
-            (_selectedTag?.id ?? '').isEmpty ? null : _selectedTag!.id;
-        final res = await tx.listPlaylists(
-          sortId: sortId,
-          tagId: tagId,
-          page: 1,
-          limit: 36,
-        );
-        final items = res.items
-            .map((p) => PlaylistBriefCommon(
-                  id: p.disstid,
-                  name: p.name,
-                  coverUrl: p.cover,
-                  creator: p.creator,
-                  trackCount: p.trackCount,
-                  playCount: p.playCount,
-                  source: MusicSource.tx,
-                ))
-            .toList();
-        setState(() => _playlists = items);
-      }
+      final tagIdOrName = _selectedTag?.id;
+      final tagParam =
+          (tagIdOrName == null || tagIdOrName.isEmpty) ? null : tagIdOrName;
+      final res = await widget.client.listPlaylists(
+        orderOrSort: _order,
+        tag: tagParam,
+        page: 1,
+        limit: 30,
+      );
+      setState(() => _playlists = res.items);
     } catch (e) {
       setState(() => _errorPls = e.toString());
     } finally {
@@ -257,6 +209,7 @@ class _SearchPageState extends State<SearchPage>
             itemBuilder: (context) => const [
               PopupMenuItem(value: MusicSource.wy, child: Text('网易云 (wy)')),
               PopupMenuItem(value: MusicSource.tx, child: Text('QQ音乐 (tx)')),
+              PopupMenuItem(value: MusicSource.kg, child: Text('酷狗 (kg)')),
             ],
             icon: const Icon(Icons.swap_horiz),
             tooltip: '切换源',
