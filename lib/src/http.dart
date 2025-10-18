@@ -58,13 +58,22 @@ class HttpHelper {
     final bytes = resp.bodyBytes;
     dynamic data;
     if (format == 'json') {
+      // 先用 UTF-8（允许畸形）解码并尝试 JSON 解析；失败则回退到 latin1 再解析
+      final textUtf8 = const Utf8Decoder(allowMalformed: true).convert(bytes);
       try {
-        data = json.decode(utf8.decode(bytes));
+        data = json.decode(textUtf8);
       } catch (_) {
-        data = utf8.decode(bytes);
+        try {
+          final textLatin1 = latin1.decode(bytes);
+          data = json.decode(textLatin1);
+        } catch (_) {
+          // 最后退回文本（UTF-8 畸形容错）
+          data = textUtf8;
+        }
       }
     } else if (format == 'text') {
-      data = utf8.decode(bytes);
+      // 文本同样允许畸形 UTF-8，以避免 FormatException
+      data = const Utf8Decoder(allowMalformed: true).convert(bytes);
     } else {
       data = bytes;
     }

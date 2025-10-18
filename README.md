@@ -1,12 +1,18 @@
 ## music_sdk
 
-一个基于 Dart/Flutter 的网易云音乐（wy）接口封装，参考 .agent 下的 TS/JS 实现，复刻 weapi/eapi 加密逻辑并提供常用 API。
+一个基于 Dart/Flutter 的音乐接口封装，其实现参考了LxMusic
 
-当前聚焦 wy 包：搜索、歌词、音质、热搜、联想、歌曲详情、歌单搜索与歌单曲目等。
+当前实现：搜索、歌词、音质、热搜、联想、歌曲详情、歌单搜索与歌单曲目等。
 
 示例工程：
 - 控制台示例：`example/wy_example`
 - Flutter UI 示例：`example/wy_flutter_example`
+
+导入：
+
+```dart
+import 'package:music_sdk/music_sdk.dart';
+```
 
 ## 安装
 
@@ -27,120 +33,102 @@ import 'package:music_sdk/music_sdk.dart';
 ## 快速上手
 
 ```dart
-final wy = WyClient();
+// 通过静态工厂获取实现（也可自行注入自定义实现）
+final MusicClient client = MusicClient.wy(); // 或 MusicClient.tx()
 
 // 1) 搜索歌曲
-final songRes = await wy.search('周杰伦', page: 1, limit: 20);
-for (final s in songRes.list) {
-	print('${s.name} - ${s.singer} (${s.interval})');
+final songs = await client.search('周杰伦', page: 1, limit: 20);
+for (final s in songs.items) {
+	print('${s.name} - ${s.artists.join('/')} (${s.duration.inSeconds}s)');
 }
 
-// 2) 获取歌词（包含翻译/罗马音，如有）
-final lyric = await wy.getLyric(songRes.list.first.songmid);
+// 2) 获取歌词（包含翻译，如有）
+final lyric = await client.getLyric(songs.items.first.id);
 print(lyric.lyric);
 
-// 3) 获取音质信息
-final q = await wy.getQualityDetail(songRes.list.first.songmid);
-print(q.types.map((e) => '${e.type}(${e.size})').join(', '));
+// 3) 搜索歌单
+final pls = await client.searchPlaylists('学习', page: 1, limit: 20);
+print('歌单数: ${pls.items.length}');
 
-// 4) 热搜 & 联想
-final hot = await wy.hotSearch();
-final tips = await wy.tipSearch('周');
-
-// 5) 歌曲详情、封面、网页链接
-final info = await wy.getMusicInfo(songRes.list.first.songmid);
-final pic = await wy.getPic(songRes.list.first.songmid);
-final url = wy.getMusicDetailPageUrl(songRes.list.first.songmid);
-
-// 6) 批量拉取歌曲详情
-final details = await wy.getMusicDetails([123, 456, 789]);
-
-// 7) 搜索歌单
-final plRes = await wy.searchPlaylists('华语流行', page: 1, limit: 20);
-for (final p in plRes.list) {
-	print('${p.name} · 曲目:${p.trackCount} · 播放:${p.playCount}');
-}
-
-// 8) 获取歌单曲目（返回 WySongBrief 列表）
-final tracks = await wy.getPlaylistTracks(plRes.list.first.id, limit: 100);
+// 4) 获取歌单曲目（返回通用歌曲简要模型）
+final tracks = await client.getPlaylistTracks(pls.items.first.id, limit: 100);
 print('tracks: ${tracks.length}');
-
-// 9) 最热/最新歌单列表
-final hotPl = await wy.listPlaylists(order: 'hot', tag: '全部', page: 1, limit: 30);
-final newPl = await wy.listPlaylists(order: 'new', tag: '华语', page: 1, limit: 30);
-print('hot: ${hotPl.list.length}, new: ${newPl.list.length}');
-
-// 10) 获取歌单标签（分组 + 热门），结合最/新热歌单列表使用
-final tags = await wy.getTags();
-for (final g in tags.tags) {
-	print('分组: ${g.name} => 标签数: ${g.list.length}');
-}
-for (final t in tags.hot) {
-	print('热门: ${t.name}');
-}
-final tagName = tags.tags.isNotEmpty && tags.tags.first.list.isNotEmpty
-		? tags.tags.first.list.first.name
-		: '全部';
-final byTag = await wy.listPlaylists(order: 'hot', tag: tagName, page: 1, limit: 30);
-print('按标签($tagName) 最热歌单数量: ${byTag.list.length}');
 ```
 
-## API 一览
+## 接口一览（MusicClient）
 
-- WyClient.search(String keyword, {int page = 1, int limit = 30}) → WySearchResult
-	- 搜索歌曲，结果内含 `list: List<WySongBrief>`, `total`, `allPage`, `limit`
-- WyClient.searchPlaylists(String keyword, {int page = 1, int limit = 30}) → WyPlaylistSearchResult
-	- 搜索歌单，结果内含 `list: List<WyPlaylistBrief>` 及分页信息
-- WyClient.getLyric(int songId) → WyLyricInfo
-	- 获取歌词，含 `lyric`/`tlyric`/`rlyric`（如有），暂未解析逐字歌词 `crlyric`
-- WyClient.getQualityDetail(int songId) → WyQualityInfo
-	- 返回可用音质类型与大小：`128k`/`320k`/`flac`/`hires`/`master`/`atmos`（按可用性）
-- WyClient.getMusicInfo(int songId) → Map
-	- 原始歌曲详情 JSON（weapi/v3/song/detail）
-- WyClient.getPic(int songId) → String
-	- 专辑封面 URL
-- WyClient.getMusicDetailPageUrl(int songId) → String
-	- 网页端歌曲详情页链接
-- WyClient.getMusicDetails(List<int> ids) → List<WySongBrief>
-	- 批量获取歌曲简要信息（含音质）
-- WyClient.getPlaylistTracks(int playlistId, {int limit = 50}) → List<WySongBrief>
-	- 获取歌单内曲目简要信息（含音质），可通过 limit 控制最大返回条数
-- WyClient.listPlaylists({String order = 'hot', String tag = '全部', int page = 1, int limit = 30}) → WyPlaylistSearchResult
-	- 获取“最热/最新”歌单列表，可按分类(tag)与分页参数查询
-- WyClient.getTagGroups() → List<WyTagGroup>
-	- 获取带分组的歌单标签列表（等价于 JS 的 catalogue 接口）
-- WyClient.getHotTags() → List<WyTag>
-	- 获取热门歌单标签
-- WyClient.getTags() → WyTags
-	- 同时返回分组标签与热门标签
-- WyClient.hotSearch() → List<String>
-	- 热门搜索词
-- WyClient.tipSearch(String keyword) → List<String>
-	- 搜索联想提示
+| 方法 | 返回类型 | 说明 |
+| --- | --- | --- |
+| search(String keyword, {int page = 1, int limit = 30}) | SearchResultCommon<SongBriefCommon> | 搜索歌曲，支持分页 |
+| getLyric(String songIdOrMid) | LyricInfoCommon | 获取歌词（含原文与可选翻译） |
+| searchPlaylists(String keyword, {int page = 1, int limit = 30}) | SearchResultCommon<PlaylistBriefCommon> | 搜索歌单，支持分页 |
+| getPlaylistTracks(String playlistId, {int limit = 50}) | List<SongBriefCommon> | 获取歌单内曲目（通用歌曲简要信息） |
 
-## 模型说明（节选）
+说明：接口仅定义通用能力；不同来源的具体实现可能具备更多扩展方法，但不在本 README 中介绍。
 
-- WySongBrief：`name`, `singer`, `albumName`, `interval`, `songmid`, `img`, `types(List<WyQuality>)`, `qualityMap`
-- WyQuality：`type`（如 `320k`、`flac`）、`size`
-- WyLyricInfo：`lyric`, `tlyric`, `rlyric`, `crlyric`
-- WySearchResult：`list(List<WySongBrief>)`, `total`, `allPage`, `limit`
-- WyPlaylistBrief：`id`, `name`, `coverImgUrl`, `trackCount`, `playCount`, `creatorName`, `description`
-- WyPlaylistSearchResult：`list(List<WyPlaylistBrief>)`, `total`, `allPage`, `limit`, `source`
-- WyQualityInfo：`types(List<WyQuality>)`
-- WyTag：`id`, `name`
-- WyTagGroup：`name`, `list(List<WyTag>)`
-- WyTags：`tags(List<WyTagGroup>)`, `hot(List<WyTag>)`, `source`
+### 实例获取（工厂方法）
+
+- MusicClient.wy() → 返回使用“网易云”实现的 MusicClient
+- MusicClient.tx() → 返回使用“QQ 音乐”实现的 MusicClient
+
+你也可以实现自定义的 MusicClient，并在应用中按需注入。
+
+## 通用模型（核心）
+
+### SongBriefCommon（歌曲简要信息）
+
+| 字段 | 类型 | 必填 | 说明 | 示例 |
+| --- | --- | --- | --- | --- |
+| id | String | 是 | 统一为字符串，兼容不同来源的 ID/MID | "0039MnYb0qxYhV" 或 "183962"
+| name | String | 是 | 歌名 | "稻香"
+| artists | List<String> | 是 | 演唱者（多位用列表） | ["周杰伦"]
+| album | String | 是 | 专辑名 | "魔杰座"
+| picUrl | String | 是 | 封面图 URL | https://y.gtimg.cn/music/photo_new/T002R300x300M000abc.jpg
+| duration | Duration | 是 | 时长 | Duration(seconds: 214)
+| source | MusicSource | 是 | 来源标记（wy/tx 等） | MusicSource.tx
+
+### LyricInfoCommon（歌词信息）
+
+| 字段 | 类型 | 必填 | 说明 | 示例 |
+| --- | --- | --- | --- | --- |
+| lyric | String | 是 | 原文歌词（可能为空字符串） | "[00:00.00] 作词：...\n[00:10.00] ..."
+| tlyric | String? | 否 | 翻译歌词（可选） | "[00:10.00] 翻译句子..." 或 null
+
+### PlaylistBriefCommon（歌单简要信息）
+
+| 字段 | 类型 | 必填 | 说明 | 示例 |
+| --- | --- | --- | --- | --- |
+| id | String | 是 | 歌单标识（统一字符串） | "74839201" 或 "905b7e0c..."
+| name | String | 是 | 歌单名 | "学习刷题 BGM"
+| coverUrl | String | 是 | 封面图 URL | https://p.qpic.cn/music_cover/xxx.jpg
+| creator | String? | 否 | 创建者 | "某用户"
+| trackCount | int? | 否 | 曲目数 | 50
+| playCount | int? | 否 | 播放量 | 1234567
+| source | MusicSource | 是 | 来源标记（wy/tx 等） | MusicSource.wy
+
+### SearchResultCommon<T>（通用分页结果）
+
+| 字段 | 类型 | 必填 | 说明 | 示例 |
+| --- | --- | --- | --- | --- |
+| items | List<T> | 是 | 结果列表 | [ ... ]
+| total | int | 是 | 结果总数（可用于计算总页数） | 1234
+| page | int | 是 | 当前页（从 1 开始） | 1
+| limit | int | 是 | 每页条数 | 30
+| source | MusicSource | 是 | 来源标记（wy/tx 等） | MusicSource.tx
+
+## 设计约定
+
+- 统一标识：所有 ID 以字符串表示，避免数值与字符串混用导致的跨源兼容问题。
+- 分页：所有搜索方法提供 page/limit 参数；total 用于计算总页数。
+- 时长：统一用 Duration 表示，便于 UI 友好展示。
+- 错误：网络或上游异常建议以 Exception 抛出，由上层 UI/调用方处理。
 
 ## 示例
 
-- 控制台：`example/wy_example` 展示搜索、歌词、音质、歌单搜索等用法。
-- Flutter：`example/wy_flutter_example` 提供简单 UI，包含“歌曲/歌单”两个 Tab，
-	- 歌曲详情页显示歌词与音质；
-	- 歌单页支持“最热/最新”筛选，并联动标签下拉（分组/热门），也支持手动输入分类；
-	- 歌单详情页展示曲目列表并可跳转歌曲详情。
+example 目录包含控制台与 Flutter 示例，演示如何用“统一接口”驱动 UI 与交互（示例中可能注入某些实现，但本文不讨论具体实现）。
 
-## 注意事项
+## 贡献与注意
 
-- 该库以学习与集成测试为目的，请合理使用接口。
+- 本库以学习与集成测试为目的，请合理使用接口。
 - 网络请求默认带有必要 Header 与加密参数，若接口策略调整，请关注后续更新。
-- 若你需要更多 wy 能力（排行榜、评论等），欢迎提 Issue 或 PR。
+- 欢迎提交 Issue/PR，补充与完善更多通用能力与适配层。

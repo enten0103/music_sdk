@@ -6,4 +6,9 @@ void main() {
     final wy = WyClient();
     expect(wy, isA<WyClient>());
   });
+
+  test('tx client simple construction', () {
+    final tx = TxClient();
+    expect(tx, isA<TxClient>());
+  });
 }
