@@ -1,0 +1,61 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "run_flutter_tests",
+			"type": "shell",
+			"command": "flutter",
+			"args": [
+				"test"
+			],
+			"problemMatcher": [
+				"$dart-test"
+			],
+			"group": "test"
+		},
+		{
+			"label": "run_flutter_tests",
+			"type": "shell",
+			"command": "flutter",
+			"args": [
+				"test",
+				"--reporter=compact"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$dart-test"
+			],
+			"group": "test"
+		},
+		{
+			"label": "example_pub_get",
+			"type": "shell",
+			"command": "powershell",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"cd example/wy_example; flutter pub get"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$dart"
+			],
+			"group": "build"
+		},
+		{
+			"label": "example_flutter_pub_get",
+			"type": "shell",
+			"command": "powershell",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"cd example/wy_flutter_example; flutter pub get"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$dart"
+			],
+			"group": "build"
+		}
+	]
+}
