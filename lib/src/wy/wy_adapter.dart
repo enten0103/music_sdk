@@ -99,6 +99,31 @@ class WyAdapter implements MusicClient {
         .toList();
   }
 
+  // 额外提供：流式获取歌单曲目，仅在 WyAdapter 可用
+  @override
+  Stream<SongBriefCommon> getPlaylistTracksStream(
+    String playlistId, {
+    int limit = 50,
+    int batchSize = 100,
+  }) async* {
+    final id = int.tryParse(playlistId) ?? 0;
+    await for (final s in _wy.getPlaylistTracksStream(
+      id,
+      limit: limit,
+      batchSize: batchSize,
+    )) {
+      yield SongBriefCommon(
+        id: s.songmid.toString(),
+        name: s.name,
+        artists: s.singer.split('/'),
+        album: s.albumName,
+        picUrl: s.img,
+        duration: _parseInterval(s.interval),
+        source: MusicSource.wy,
+      );
+    }
+  }
+
   Duration _parseInterval(String mmss) {
     final parts = mmss.split(':');
     if (parts.length != 2) return Duration.zero;

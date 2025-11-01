@@ -57,6 +57,17 @@ class WyClient {
     int limit = 50,
   }) => playlist_mod.wyGetPlaylistTracks(playlistId, limit: limit);
 
+  /// 流式获取歌单内曲目（按批次边请求边产出）
+  Stream<WySongBrief> getPlaylistTracksStream(
+    int playlistId, {
+    int limit = 50,
+    int batchSize = 100,
+  }) => playlist_mod.wyGetPlaylistTracksStream(
+    playlistId,
+    limit: limit,
+    batchSize: batchSize,
+  );
+
   Future<WyPlaylistSearchResult> listPlaylists({
     String order = 'hot',
     String tag = '全部',

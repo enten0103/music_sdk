@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import '../http.dart';
 import '../utils.dart';
 import 'models.dart';
@@ -146,6 +148,56 @@ Future<List<WySongBrief>> wyGetPlaylistTracks(
   }
   if (ids.isEmpty) return [];
   return wyGetMusicDetails(ids);
+}
+
+/// 仅提取歌单中的歌曲 ID（最多返回 [limit] 个）
+Future<List<int>> wyGetPlaylistTrackIds(
+  int playlistId, {
+  int limit = 50,
+}) async {
+  final form = WyCrypto.weapi({'id': playlistId, 'n': 100000, 'p': 1});
+  final resp = await HttpHelper.fetch(
+    Uri.parse('https://music.163.com/weapi/v3/playlist/detail'),
+    method: 'POST',
+    headers: {
+      'Origin': 'https://music.163.com',
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: Uri(queryParameters: form).query,
+  );
+  if (resp.statusCode != 200) throw Exception('playlist detail failed');
+  final body = resp.body as Map<String, dynamic>;
+  if (body['code'] != 200) {
+    throw Exception('playlist detail code ${body['code']}');
+  }
+  final playlist = (body['playlist'] as Map?)?.cast<String, dynamic>();
+  final trackIds =
+      (playlist?['trackIds'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+  final ids = <int>[];
+  for (final t in trackIds) {
+    final id = (t['id'] as num?)?.toInt();
+    if (id != null) ids.add(id);
+    if (ids.length >= limit) break;
+  }
+  return ids;
+}
+
+/// 流式获取歌单曲目：分批请求详情并边返回边产出。
+Stream<WySongBrief> wyGetPlaylistTracksStream(
+  int playlistId, {
+  int limit = 50,
+  int batchSize = 100,
+}) async* {
+  if (batchSize <= 0) batchSize = 100;
+  final ids = await wyGetPlaylistTrackIds(playlistId, limit: limit);
+  for (int i = 0; i < ids.length; i += batchSize) {
+    final end = math.min(i + batchSize, ids.length);
+    final chunk = ids.sublist(i, end);
+    final details = await wyGetMusicDetails(chunk);
+    for (final s in details) {
+      yield s;
+    }
+  }
 }
 
 Future<List<WySongBrief>> wyGetMusicDetails(List<int> ids) async {

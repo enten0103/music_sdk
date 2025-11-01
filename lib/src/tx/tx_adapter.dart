@@ -95,6 +95,18 @@ class TxAdapter implements MusicClient {
   }
 
   @override
+  Stream<SongBriefCommon> getPlaylistTracksStream(
+    String playlistId, {
+    int limit = 50,
+    int batchSize = 100,
+  }) async* {
+    final list = await getPlaylistTracks(playlistId, limit: limit);
+    for (final s in list) {
+      yield s;
+    }
+  }
+
+  @override
   Future<SearchResultCommon<PlaylistBriefCommon>> listPlaylists({
     String orderOrSort = 'hot',
     String? tag,

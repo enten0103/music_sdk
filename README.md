@@ -57,6 +57,21 @@ if (hotTag != null) {
 }
 ```
 
+### 流式获取歌单曲目
+
+对于大歌单，建议使用流式接口
+
+```dart
+final playlistId = pls.items.first.id;
+await for (final s in client.getPlaylistTracksStream(playlistId, limit: 200)) {
+	print('stream item: ${s.name}');
+}
+```
+
+说明：
+- wy 源为真实流式：内部按批次（默认 batchSize=100）请求详情接口并逐条产出；
+- 其它源（tx/kg）回退为一次性获取后逐条产出。
+
 ## 接口一览（MusicClient）
 
 | 方法 | 返回类型 | 说明 |
@@ -65,6 +80,7 @@ if (hotTag != null) {
 | getLyric(String songIdOrMid) | LyricInfoCommon | 获取歌词（含原文与可选翻译） |
 | searchPlaylists(String keyword, {int page = 1, int limit = 30}) | SearchResultCommon<PlaylistBriefCommon> | 搜索歌单，支持分页 |
 | getPlaylistTracks(String playlistId, {int limit = 50}) | List<SongBriefCommon> | 获取歌单内曲目（通用歌曲简要信息） |
+| getPlaylistTracksStream(String playlistId, {int limit = 50, int batchSize = 100}) | Stream<SongBriefCommon> | 流式获取歌单曲目；wy 为真实流式（分批请求详情），其它来源回退为一次性获取后逐条产出 |
 | listPlaylists({String orderOrSort = 'hot', String? tag, int page = 1, int limit = 30}) | SearchResultCommon<PlaylistBriefCommon> | 最热/最新歌单列表（wy: order+tagName；tx: sortId+tagId；kg 暂返回空） |
 | getTagsCommon() | TagsCommon | 获取通用标签（分组+热门）；wy/tx 支持，kg 暂为空 |
 

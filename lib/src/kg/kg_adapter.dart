@@ -95,6 +95,19 @@ class KgAdapter implements MusicClient {
   }
 
   @override
+  Stream<SongBriefCommon> getPlaylistTracksStream(
+    String playlistId, {
+    int limit = 50,
+    int batchSize = 100,
+  }) async* {
+    // 回退：一次性获取后逐条产出
+    final list = await getPlaylistTracks(playlistId, limit: limit);
+    for (final s in list) {
+      yield s;
+    }
+  }
+
+  @override
   Future<SearchResultCommon<PlaylistBriefCommon>> listPlaylists({
     String orderOrSort = 'hot',
     String? tag,

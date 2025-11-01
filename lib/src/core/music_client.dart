@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'models.dart';
 // 为静态工厂方法引入适配器与具体客户端
 import '../wy/wy_client.dart';
@@ -36,6 +37,15 @@ abstract class MusicClient {
   Future<List<SongBriefCommon>> getPlaylistTracks(
     String playlistId, {
     int limit = 50,
+  });
+
+  /// 流式获取歌单曲目：
+  /// - wy：真实流式，按批次从详情接口获取并逐条产出；
+  /// - 其它来源（tx/kg 等）：回退为一次性获取后逐条产出。
+  Stream<SongBriefCommon> getPlaylistTracksStream(
+    String playlistId, {
+    int limit = 50,
+    int batchSize = 100,
   });
 
   // 统一的“歌单广场/标签”能力（若来源不支持，可抛 UnsupportedError 或返回空）
